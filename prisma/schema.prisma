@@ -1,0 +1,110 @@
+// MAC 길드 프로젝트 데이터베이스 스키마
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// 길드원 모델
+model User {
+  id           String   @id @default(cuid())
+  nickname     String   @unique
+  email        String?  @unique
+  password     String?  // NextAuth용
+  race         Race     @default(TERRAN)
+  profileImage String?
+  joinDate     DateTime @default(now())
+  isAdmin      Boolean  @default(false)
+
+  // 관계
+  championships Championship[]
+  announcements Announcement[]
+  accounts      Account[]
+  sessions      Session[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("users")
+}
+
+// NextAuth Account 모델
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@map("accounts")
+}
+
+// NextAuth Session 모델
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sessions")
+}
+
+// 종족 Enum
+enum Race {
+  TERRAN
+  ZERG
+  PROTOSS
+}
+
+// 종족최강전 우승 기록
+model Championship {
+  id          String   @id @default(cuid())
+  userId      String
+  season      Int      // 시즌 번호
+  year        Int      // 연도
+  description String?  // 부가 설명 (예: "2024 겨울 시즌")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([season, year])
+  @@index([userId])
+  @@index([year])
+  @@map("championships")
+}
+
+// 공지사항 모델
+model Announcement {
+  id        String   @id @default(cuid())
+  title     String
+  content   String   @db.Text
+  authorId  String
+  isPinned  Boolean  @default(false)
+
+  author User @relation(fields: [authorId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([authorId])
+  @@index([isPinned])
+  @@index([createdAt])
+  @@map("announcements")
+}
